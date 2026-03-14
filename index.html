@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Risk Simplificado</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
         :root {
             --bg-color: #1a1a2e;
@@ -158,44 +159,49 @@
             stroke-dasharray: 8,6; 
         }
 
-        .territory {
+        #territories-svg { pointer-events: auto; }
+        #connections-svg { pointer-events: none; }
+        
+        .territory-label {
             position: absolute;
-            width: 90px; height: 90px;
-            background: var(--neutral);
-            border-radius: 50%;
             display: flex; flex-direction: column;
             justify-content: center; align-items: center;
-            cursor: pointer;
-            box-shadow: inset 0 -5px 15px rgba(0,0,0,0.4), 0 5px 15px rgba(0,0,0,0.6);
-            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-            border: 4px solid rgba(255,255,255,0.1);
-            user-select: none;
+            pointer-events: none;
             transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+
+        .territory-path {
+            fill: var(--neutral);
+            stroke: rgba(0,0,0,0.5);
+            stroke-width: 4;
+            stroke-linejoin: round;
+            cursor: pointer;
+            transition: all 0.2s ease;
         }
         
-        .territory:hover { 
-            transform: translate(-50%, -50%) scale(1.1); 
-            box-shadow: inset 0 -2px 10px rgba(0,0,0,0.3), 0 8px 25px rgba(0,0,0,0.8); 
-            z-index: 5;
+        .territory-path:hover { 
+            fill-opacity: 0.85;
+            stroke: rgba(255,255,255,0.6);
+            stroke-width: 6;
         }
         
-        .territory.selected { 
-            border-color: white; 
-            transform: translate(-50%, -50%) scale(1.15); 
-            z-index: 10; 
-            box-shadow: 0 0 20px white;
+        .territory-path.selected { 
+            stroke: white; 
+            stroke-width: 8;
+            filter: drop-shadow(0 0 10px rgba(255,255,255,0.8));
         }
         
-        .territory.attackable { 
-            border-color: #ffa502; 
-            box-shadow: 0 0 25px #ffa502; 
-            animation: pulse 1.5s infinite;
+        .territory-path.attackable { 
+            stroke: #ffa502; 
+            stroke-width: 6;
+            animation: attack-pulse 1.5s infinite;
         }
-        
-        @keyframes pulse {
-            0% { box-shadow: 0 0 0 0 rgba(255, 165, 2, 0.7); }
-            70% { box-shadow: 0 0 0 15px rgba(255, 165, 2, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(255, 165, 2, 0); }
+
+        @keyframes attack-pulse {
+            0% { filter: drop-shadow(0 0 0 rgba(255, 165, 2, 0.5)); }
+            50% { filter: drop-shadow(0 0 15px rgba(255, 165, 2, 1)); }
+            100% { filter: drop-shadow(0 0 0 rgba(255, 165, 2, 0)); }
         }
 
         .t-name { 
@@ -246,6 +252,7 @@
     
     <div id="main">
         <div id="map-container">
+            <svg id="territories-svg"></svg>
             <svg id="connections-svg"></svg>
             <div id="nodes-container"></div>
         </div>
@@ -299,10 +306,55 @@
             }
 
             initMap() {
-                const svg = document.getElementById('connections-svg');
+                const connSvg = document.getElementById('connections-svg');
+                const terrSvg = document.getElementById('territories-svg');
                 const nodesContainer = document.getElementById('nodes-container');
                 
-                // Dibujar conexiones
+                const tList = Object.values(mapData);
+                const points = tList.map(t => [t.x, t.y]);
+                
+                // Puntos dummy (océano) para encerrar los territorios y crear una "isla" central
+                const dummyPoints = [
+                    [-200, -200], [350, -300], [900, -200],
+                    [-300, 300],               [1000, 300],
+                    [-200, 800],  [350, 900],  [900, 800]
+                ];
+                
+                const allPoints = [...points, ...dummyPoints];
+                const delaunay = d3.Delaunay.from(allPoints);
+                const voronoi = delaunay.voronoi([0, 0, 700, 600]);
+
+                // Crear los polígonos de los territorios antes que las conexiones (para que queden por debajo visualmente)
+                tList.forEach((t, i) => {
+                    this.territories[t.id] = {
+                        ...t,
+                        owner: null,
+                        troops: 0
+                    };
+
+                    // Polígono SVG
+                    const pathString = voronoi.renderCell(i);
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    path.setAttribute('d', pathString);
+                    path.setAttribute('class', 'territory-path');
+                    path.id = `path-${t.id}`;
+                    path.onclick = () => this.handleTerritoryClick(t.id);
+                    terrSvg.appendChild(path);
+
+                    // Nodo de texto
+                    const node = document.createElement('div');
+                    node.className = 'territory-label';
+                    node.id = `label-${t.id}`;
+                    node.style.left = t.x + 'px';
+                    node.style.top = t.y + 'px';
+                    node.innerHTML = `
+                        <div class="t-name">${t.name}</div>
+                        <div class="t-troops" id="troops-${t.id}">0</div>
+                    `;
+                    nodesContainer.appendChild(node);
+                });
+
+                // Dibujar conexiones entre territorios
                 const drawnEdges = new Set();
                 for (const tId in mapData) {
                     const t = mapData[tId];
@@ -317,30 +369,9 @@
                             line.setAttribute('x2', n.x);
                             line.setAttribute('y2', n.y);
                             line.setAttribute('class', 'connection');
-                            svg.appendChild(line);
+                            connSvg.appendChild(line);
                         }
                     });
-
-                    // Inicializar estado por territorio
-                    this.territories[tId] = {
-                        ...t,
-                        owner: null,
-                        troops: 0
-                    };
-
-                    // Crear nodo HTML
-                    const node = document.createElement('div');
-                    node.className = 'territory';
-                    node.id = `node-${tId}`;
-                    node.style.left = t.x + 'px';
-                    node.style.top = t.y + 'px';
-                    node.onclick = () => this.handleTerritoryClick(tId);
-                    
-                    node.innerHTML = `
-                        <div class="t-name">${t.name}</div>
-                        <div class="t-troops" id="troops-${tId}">0</div>
-                    `;
-                    nodesContainer.appendChild(node);
                 }
             }
 
@@ -582,24 +613,23 @@
                 // Nodos del Mapa
                 for (const tId in this.territories) {
                     const t = this.territories[tId];
-                    const node = document.getElementById(`node-${tId}`);
+                    const path = document.getElementById(`path-${tId}`);
                     const troopsLabel = document.getElementById(`troops-${tId}`);
                     
                     const ownerPlayer = this.players.find(p => p.id === t.owner);
-                    node.style.backgroundColor = ownerPlayer ? ownerPlayer.color : 'var(--neutral)';
+                    path.style.fill = ownerPlayer ? ownerPlayer.color : 'var(--neutral)';
                     troopsLabel.innerText = t.troops;
 
                     // Manejo visual de selección/ataque
-                    node.classList.remove('selected', 'attackable');
-                    node.style.borderWidth = '4px';
+                    path.classList.remove('selected', 'attackable');
                     
                     if (this.selectedTerritory === tId) {
-                        node.classList.add('selected');
+                        path.classList.add('selected');
                     } else if (this.selectedTerritory) {
                         const selT = this.territories[this.selectedTerritory];
                         // Resaltar ataque si es vecino y es del enemigo
                         if (selT.neighbors.includes(tId) && t.owner !== this.currentPlayer.id) {
-                            node.classList.add('attackable');
+                            path.classList.add('attackable');
                         }
                     }
                 }
