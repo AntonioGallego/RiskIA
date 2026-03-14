@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Simplificado</title>
+    <style>
+        :root {
+            --bg-color: #1a1a2e;
+            --text-color: #eaeaea;
+            --accent: #e94560;
+            --p1-color: #ff4757;
+            --p2-color: #1e90ff;
+            --neutral: #57606f;
+        }
+        
+        body { 
+            margin: 0; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: var(--bg-color); 
+            color: var(--text-color); 
+            display: flex; 
+            height: 100vh; 
+            overflow: hidden; 
+        }
+        
+        #sidebar { 
+            width: 320px; 
+            background: rgba(0,0,0,0.3); 
+            padding: 20px; 
+            box-sizing: border-box; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 15px; 
+            border-right: 2px solid rgba(255,255,255,0.1); 
+            box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+        }
+        
+        #main { 
+            flex: 1; 
+            position: relative; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            background: radial-gradient(circle at center, #24243e 0%, #0f0c29 100%);
+        }
+        
+        h1 { 
+            margin: 0 0 10px 0; 
+            font-size: 28px; 
+            text-align: center; 
+            color: var(--text-color); 
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(255,255,255,0.2);
+        }
+        
+        .info-panel { 
+            background: rgba(255,255,255,0.05); 
+            padding: 15px; 
+            border-radius: 8px; 
+            border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(5px);
+        }
+        
+        #status-area { 
+            font-size: 20px; 
+            font-weight: bold; 
+            text-align: center; 
+            margin-bottom: 5px; 
+        }
+        
+        #phase-desc { 
+            font-size: 14px; 
+            text-align: center; 
+            color: #a4b0be; 
+            margin-bottom: 15px; 
+            min-height: 40px;
+        }
+
+        .btn { 
+            background: var(--accent); 
+            color: white; 
+            border: none; 
+            padding: 12px 15px; 
+            font-size: 16px; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            transition: all 0.2s ease; 
+            width: 100%; 
+            font-weight: bold; 
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        .btn:hover { 
+            background: #d83a54; 
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .btn:disabled { 
+            background: #444; 
+            color: #888;
+            cursor: not-allowed; 
+            transform: none;
+            box-shadow: none;
+        }
+
+        #log { 
+            flex: 1; 
+            overflow-y: auto; 
+            background: rgba(0,0,0,0.4); 
+            padding: 15px; 
+            border-radius: 8px; 
+            font-size: 13px; 
+            font-family: 'Consolas', monospace; 
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .log-entry { 
+            margin-bottom: 8px; 
+            border-bottom: 1px solid rgba(255,255,255,0.05); 
+            padding-bottom: 8px;
+            line-height: 1.4;
+        }
+        
+        /* Ocultar scrollbar visualmente pero permitir scroll */
+        #log::-webkit-scrollbar { width: 6px; }
+        #log::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+
+        /* Map Component */
+        #map-container { 
+            position: relative; 
+            width: 700px; 
+            height: 600px; 
+            background: rgba(0,0,0,0.2); 
+            border-radius: 20px; 
+            border: 1px solid rgba(255,255,255,0.1); 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        
+        svg { 
+            position: absolute; 
+            top: 0; left: 0; 
+            width: 100%; height: 100%; 
+            pointer-events: none; 
+        }
+        
+        .connection { 
+            stroke: rgba(255,255,255,0.15); 
+            stroke-width: 4; 
+            stroke-dasharray: 8,6; 
+        }
+
+        .territory {
+            position: absolute;
+            width: 90px; height: 90px;
+            background: var(--neutral);
+            border-radius: 50%;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            cursor: pointer;
+            box-shadow: inset 0 -5px 15px rgba(0,0,0,0.4), 0 5px 15px rgba(0,0,0,0.6);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            border: 4px solid rgba(255,255,255,0.1);
+            user-select: none;
+            transform: translate(-50%, -50%);
+        }
+        
+        .territory:hover { 
+            transform: translate(-50%, -50%) scale(1.1); 
+            box-shadow: inset 0 -2px 10px rgba(0,0,0,0.3), 0 8px 25px rgba(0,0,0,0.8); 
+            z-index: 5;
+        }
+        
+        .territory.selected { 
+            border-color: white; 
+            transform: translate(-50%, -50%) scale(1.15); 
+            z-index: 10; 
+            box-shadow: 0 0 20px white;
+        }
+        
+        .territory.attackable { 
+            border-color: #ffa502; 
+            box-shadow: 0 0 25px #ffa502; 
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 165, 2, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(255, 165, 2, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 165, 2, 0); }
+        }
+
+        .t-name { 
+            font-size: 13px; 
+            font-weight: 700; 
+            margin-bottom: 4px; 
+            pointer-events: none; 
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8); 
+            letter-spacing: 0.5px;
+        }
+        
+        .t-troops { 
+            font-size: 24px; 
+            font-weight: 900; 
+            background: rgba(0,0,0,0.6); 
+            padding: 2px 12px; 
+            border-radius: 15px; 
+            pointer-events: none; 
+            text-shadow: 1px 1px 2px black;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        /* Utilidades de color */
+        .color-p1 { color: var(--p1-color); }
+        .color-p2 { color: var(--p2-color); }
+        .win-text { color: #2ecc71; font-weight: bold; }
+        
+    </style>
+</head>
+<body>
+    <div id="sidebar">
+        <h1>Risk JS</h1>
+        
+        <div class="info-panel">
+            <div id="status-area">Iniciando juego...</div>
+            <div id="phase-desc">Preparando tropas</div>
+            <button id="action-btn" class="btn" onclick="game.nextPhase()">Terminar Fase</button>
+        </div>
+
+        <div class="info-panel" id="stats-panel">
+            <!-- stats goes here -->
+        </div>
+
+        <div id="log">
+            <!-- Registro de la partida -->
+        </div>
+    </div>
+    
+    <div id="main">
+        <div id="map-container">
+            <svg id="connections-svg"></svg>
+            <div id="nodes-container"></div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Diseño del mapa con nodos (territorios) abstractos y sus conexiones.
+         * Formato de cuadrícula para una presentación visual clara.
+         */
+        const mapData = {
+            t1: { id: 't1', name: 'Norte', x: 150, y: 150, neighbors: ['t2', 't4', 't5'] },
+            t2: { id: 't2', name: 'Centro', x: 350, y: 100, neighbors: ['t1', 't3', 't5'] },
+            t3: { id: 't3', name: 'Oeste', x: 550, y: 150, neighbors: ['t2', 't6', 't5'] },
+            t4: { id: 't4', name: 'Valle', x: 100, y: 350, neighbors: ['t1', 't5', 't7'] },
+            t5: { id: 't5', name: 'Capital', x: 350, y: 300, neighbors: ['t1', 't2', 't3', 't4', 't6', 't7', 't8', 't9'] }, // Nodo central conectado con todo
+            t6: { id: 't6', name: 'Este', x: 600, y: 350, neighbors: ['t3', 't5', 't9'] },
+            t7: { id: 't7', name: 'Costa', x: 150, y: 500, neighbors: ['t4', 't5', 't8'] },
+            t8: { id: 't8', name: 'Sur', x: 350, y: 550, neighbors: ['t5', 't7', 't9'] },
+            t9: { id: 't9', name: 'Península', x: 550, y: 500, neighbors: ['t6', 't5', 't8'] }
+        };
+
+        const players = [
+            { id: 'p1', name: 'Jugador 1', color: 'var(--p1-color)', type: 'human' },
+            { id: 'p2', name: 'Jugador 2', color: 'var(--p2-color)', type: 'human' }
+        ];
+
+        class RiskGame {
+            constructor() {
+                this.territories = {};
+                this.players = players;
+                this.currentPlayerIdx = 0;
+                
+                // Fases: SETUP, DRAFT (Reclutamiento), ATTACK (Ataque), GAME_OVER
+                this.phase = 'SETUP'; 
+                
+                this.troopsToPlace = 0;
+                this.selectedTerritory = null;
+                
+                this.initMap();
+                this.setupInitialState();
+                this.startTurn();
+            }
+
+            log(msg) {
+                const logEl = document.getElementById('log');
+                const div = document.createElement('div');
+                div.className = 'log-entry';
+                div.innerHTML = msg;
+                logEl.prepend(div);
+            }
+
+            initMap() {
+                const svg = document.getElementById('connections-svg');
+                const nodesContainer = document.getElementById('nodes-container');
+                
+                // Dibujar conexiones
+                const drawnEdges = new Set();
+                for (const tId in mapData) {
+                    const t = mapData[tId];
+                    t.neighbors.forEach(nId => {
+                        const n = mapData[nId];
+                        const edgeId = [tId, nId].sort().join('-');
+                        if (!drawnEdges.has(edgeId)) {
+                            drawnEdges.add(edgeId);
+                            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                            line.setAttribute('x1', t.x);
+                            line.setAttribute('y1', t.y);
+                            line.setAttribute('x2', n.x);
+                            line.setAttribute('y2', n.y);
+                            line.setAttribute('class', 'connection');
+                            svg.appendChild(line);
+                        }
+                    });
+
+                    // Inicializar estado por territorio
+                    this.territories[tId] = {
+                        ...t,
+                        owner: null,
+                        troops: 0
+                    };
+
+                    // Crear nodo HTML
+                    const node = document.createElement('div');
+                    node.className = 'territory';
+                    node.id = `node-${tId}`;
+                    node.style.left = t.x + 'px';
+                    node.style.top = t.y + 'px';
+                    node.onclick = () => this.handleTerritoryClick(tId);
+                    
+                    node.innerHTML = `
+                        <div class="t-name">${t.name}</div>
+                        <div class="t-troops" id="troops-${tId}">0</div>
+                    `;
+                    nodesContainer.appendChild(node);
+                }
+            }
+
+            setupInitialState() {
+                const tIds = Object.keys(this.territories);
+                
+                // Mezclar territorios de forma aleatoria
+                for (let i = tIds.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [tIds[i], tIds[j]] = [tIds[j], tIds[i]];
+                }
+                
+                // Repartir territorios entre jugadores equitativamente y otorgar 3 tropas iniciales
+                tIds.forEach((tId, idx) => {
+                    const player = this.players[idx % this.players.length];
+                    this.territories[tId].owner = player.id;
+                    this.territories[tId].troops = 3; 
+                });
+
+                this.log(`<span style="color:var(--accent);font-weight:bold;">¡El juego ha comenzado!</span> Territorios repartidos.`);
+            }
+
+            get currentPlayer() {
+                return this.players[this.currentPlayerIdx];
+            }
+
+            startTurn() {
+                this.phase = 'DRAFT';
+                this.selectedTerritory = null;
+                
+                // Calcular reclutamiento: 1 tropa por cada 3 territorios (Mínimo 3)
+                const ownedCount = Object.values(this.territories).filter(t => t.owner === this.currentPlayer.id).length;
+                this.troopsToPlace = Math.max(3, Math.floor(ownedCount / 3));
+                
+                this.log(`<span style="color:${this.currentPlayer.color};font-weight:bold">${this.currentPlayer.name}</span> recibe ${this.troopsToPlace} tropas.`);
+                this.updateUI();
+
+                // Entrada para futura implementación de Jugador IA
+                if (this.currentPlayer.type === 'ai') {
+                    setTimeout(() => this.playAITurn(), 1500);
+                }
+            }
+
+            // Lógica base donde un bot IA tomaría su turno
+            playAITurn() {
+                this.log(`<i>${this.currentPlayer.name} (IA) está pensando...</i>`);
+                // TODO: Implementar lógica de IA (colocación aleatoria/heurística, ataque, fin de turno)
+                
+                // Por defecto, pasa de turno automáticamente por ahora.
+                setTimeout(() => {
+                    this.troopsToPlace = 0;
+                    this.phase = 'ATTACK';
+                    this.nextPhase();
+                }, 1000);
+            }
+
+            handleTerritoryClick(tId) {
+                // Ignorar clics si no es un jugador humano
+                if (this.currentPlayer.type !== 'human') return;
+                
+                const t = this.territories[tId];
+                
+                if (this.phase === 'DRAFT') {
+                    // Solo colocar en propios
+                    if (t.owner === this.currentPlayer.id && this.troopsToPlace > 0) {
+                        t.troops++;
+                        this.troopsToPlace--;
+                        
+                        if (this.troopsToPlace === 0) {
+                            this.log(`Fase de reclutamiento terminada.`);
+                            this.phase = 'ATTACK';
+                        }
+                    } else if (t.owner !== this.currentPlayer.id) {
+                        this.log(`⚠️ Solo puedes colocar tropas en tus propios territorios.`);
+                    }
+                } 
+                else if (this.phase === 'ATTACK') {
+                    // Seleccionando origen del ataque (propio, > 1 tropa)
+                    if (t.owner === this.currentPlayer.id) {
+                        if (t.troops > 1) {
+                            if (this.selectedTerritory === tId) {
+                                this.selectedTerritory = null; // Deseleccionar
+                            } else {
+                                this.selectedTerritory = tId; // Seleccionado
+                            }
+                        } else {
+                            this.log(`⚠️ Necesitas al menos 2 tropas para atacar desde una posición.`);
+                        }
+                    } 
+                    // Seleccionando destino (enemigo conectado)
+                    else if (this.selectedTerritory) {
+                        const attackerParams = this.territories[this.selectedTerritory];
+                        if (attackerParams.neighbors.includes(tId) && t.owner !== this.currentPlayer.id) {
+                            this.resolveAttack(this.selectedTerritory, tId);
+                        } else {
+                            this.selectedTerritory = null; // Invalidar si se clica lejos
+                        }
+                    }
+                }
+                
+                this.updateUI();
+                this.checkWinCondition();
+            }
+
+            // Tira X dados y los ordena de mayor a menor
+            rollDice(count) {
+                let rolls = [];
+                for(let i=0; i<count; i++) {
+                    rolls.push(Math.floor(Math.random() * 6) + 1);
+                }
+                return rolls.sort((a,b) => b-a);
+            }
+
+            resolveAttack(fromId, toId) {
+                const attacker = this.territories[fromId];
+                const defender = this.territories[toId];
+
+                // Reglas simplificadas de Risk: max 3 dados atacante, max 2 dados defensor
+                const atkDiceCount = Math.min(3, attacker.troops - 1);
+                const defDiceCount = Math.min(2, defender.troops);
+
+                const atkRolls = this.rollDice(atkDiceCount);
+                const defRolls = this.rollDice(defDiceCount);
+
+                let atkLosses = 0;
+                let defLosses = 0;
+
+                // Comparar dado mayor a mayor, hasta el límite del que tenga menos dados
+                const comparisons = Math.min(atkRolls.length, defRolls.length);
+                for (let i = 0; i < comparisons; i++) {
+                    // En caso de empate gana el defensor
+                    if (atkRolls[i] > defRolls[i]) {
+                        defLosses++;
+                    } else {
+                        atkLosses++;
+                    }
+                }
+
+                attacker.troops -= atkLosses;
+                defender.troops -= defLosses;
+
+                // Formatear log visual
+                let logMsg = `⚔️ Ataque: <b>${attacker.name}</b> a <b>${defender.name}</b><br>`;
+                logMsg += `<span style="opacity:0.8">Atacante 🎲 [${atkRolls.join(', ')}] | Defensor 🎲 [${defRolls.join(', ')}]</span><br>`;
+
+                // Verificar si se conquistó
+                if (defender.troops <= 0) {
+                    defender.owner = attacker.owner;
+                    // Mover tropas. Simplificación extrema: Mueve tantas tropas como dados usó el atacante
+                    const troopsToMove = atkDiceCount;
+                    attacker.troops -= troopsToMove;
+                    defender.troops = troopsToMove;
+                    
+                    logMsg += `<span class="win-text">¡Territorio conquistado!</span>`;
+                    this.selectedTerritory = null; 
+                } else {
+                    logMsg += `🔻 Pérdidas: Atacante -${atkLosses}, Defensor -${defLosses}`;
+                    if (attacker.troops === 1) this.selectedTerritory = null; // Ya no tiene tropas para seguir atacando
+                }
+
+                this.log(logMsg);
+            }
+
+            nextPhase() {
+                if (this.phase === 'DRAFT') {
+                    if (this.troopsToPlace > 0) {
+                        this.log(`⚠️ Aún debes colocar ${this.troopsToPlace} tropas.`);
+                        return;
+                    }
+                    this.phase = 'ATTACK';
+                    this.selectedTerritory = null;
+                } 
+                else if (this.phase === 'ATTACK') {
+                    // Terminar el turno
+                    this.selectedTerritory = null;
+                    this.currentPlayerIdx = (this.currentPlayerIdx + 1) % this.players.length;
+                    
+                    // Simple skip si jugador muerto
+                    let isDead = true;
+                    // Limite para evitar bucles si por algún motivo todos mueren
+                    for(let checks=0; checks < this.players.length; checks++) {
+                        const ownedCount = Object.values(this.territories).filter(t => t.owner === this.currentPlayer.id).length;
+                        if (ownedCount === 0) {
+                            this.log(`💀 <span style="color:${this.currentPlayer.color}">${this.currentPlayer.name}</span> ha sido eliminado.`);
+                            this.currentPlayerIdx = (this.currentPlayerIdx + 1) % this.players.length;
+                        } else {
+                            isDead = false;
+                            break;
+                        }
+                    }
+
+                    if (!isDead && this.phase !== 'GAME_OVER') {
+                        this.log(`--- Fin de Turno ---`);
+                        this.startTurn();
+                    }
+                }
+                this.updateUI();
+            }
+
+            checkWinCondition() {
+                const owners = new Set(Object.values(this.territories).map(t => t.owner));
+                if (owners.size === 1) {
+                    const winnerId = Array.from(owners)[0];
+                    const winner = this.players.find(p => p.id === winnerId);
+                    
+                    this.log(`<h3 style="color:${winner.color}; text-align:center; margin-bottom:0">¡VICTORIA!</h3><p style="text-align:center">¡${winner.name} ha dominado el mapa!</p>`);
+                    this.phase = 'GAME_OVER';
+                    this.selectedTerritory = null;
+                    this.updateUI();
+                }
+            }
+
+            updateUI() {
+                const statusArea = document.getElementById('status-area');
+                const phaseDesc = document.getElementById('phase-desc');
+                const actionBtn = document.getElementById('action-btn');
+                const statsPanel = document.getElementById('stats-panel');
+
+                // Panel Status
+                if (this.phase === 'GAME_OVER') {
+                    statusArea.innerHTML = "Juego Terminado";
+                    phaseDesc.innerHTML = "¡Tenemos un ganador!";
+                    actionBtn.innerText = "Fin del Juego";
+                    actionBtn.disabled = true;
+                } else {
+                    statusArea.innerHTML = `Turno: <span style="color:${this.currentPlayer.color}">${this.currentPlayer.name}</span>`;
+                    
+                    if (this.phase === 'DRAFT') {
+                        phaseDesc.innerHTML = `Fase de Reclutamiento<br>Aún debes situar <b>${this.troopsToPlace}</b> tropas.`;
+                        actionBtn.innerText = "Terminar Reclutamiento";
+                        actionBtn.disabled = this.troopsToPlace > 0;
+                    } else if (this.phase === 'ATTACK') {
+                        phaseDesc.innerHTML = "Fase de Ataque<br>Selecciona tu territorio (+1 tropa), luego ataca un territorio enemigo.";
+                        actionBtn.innerText = "Terminar Turno";
+                        actionBtn.disabled = false;
+                    }
+                }
+
+                // Nodos del Mapa
+                for (const tId in this.territories) {
+                    const t = this.territories[tId];
+                    const node = document.getElementById(`node-${tId}`);
+                    const troopsLabel = document.getElementById(`troops-${tId}`);
+                    
+                    const ownerPlayer = this.players.find(p => p.id === t.owner);
+                    node.style.backgroundColor = ownerPlayer ? ownerPlayer.color : 'var(--neutral)';
+                    troopsLabel.innerText = t.troops;
+
+                    // Manejo visual de selección/ataque
+                    node.classList.remove('selected', 'attackable');
+                    node.style.borderWidth = '4px';
+                    
+                    if (this.selectedTerritory === tId) {
+                        node.classList.add('selected');
+                    } else if (this.selectedTerritory) {
+                        const selT = this.territories[this.selectedTerritory];
+                        // Resaltar ataque si es vecino y es del enemigo
+                        if (selT.neighbors.includes(tId) && t.owner !== this.currentPlayer.id) {
+                            node.classList.add('attackable');
+                        }
+                    }
+                }
+
+                // Estadísticas Globales
+                let statsHtml = '<div style="font-weight:bold; margin-bottom:10px;">Territorios Controlados:</div>';
+                let totalTerritories = Object.keys(this.territories).length;
+                
+                this.players.forEach(p => {
+                    const count = Object.values(this.territories).filter(t => t.owner === p.id).length;
+                    const pct = Math.round((count / totalTerritories) * 100);
+                    
+                    // Barra de progreso
+                    statsHtml += `
+                    <div style="margin-bottom:8px">
+                        <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px;">
+                            <span style="color:${p.color}; font-weight:bold;">${p.name}</span>
+                            <span>${count} (${pct}%)</span>
+                        </div>
+                        <div style="width:100%; height:6px; background:rgba(0,0,0,0.5); border-radius:3px; overflow:hidden;">
+                            <div style="width:${pct}%; height:100%; background:${count === 0 ? 'transparent' : p.color}; transition: width 0.5s;"></div>
+                        </div>
+                    </div>`;
+                });
+                statsPanel.innerHTML = statsHtml;
+            }
+        }
+
+        // Inicializar tras cargar
+        let game;
+        window.addEventListener('DOMContentLoaded', () => {
+            game = new RiskGame();
+        });
+
+    </script>
+</body>
+</html>
