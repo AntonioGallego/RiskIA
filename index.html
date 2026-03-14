@@ -410,8 +410,7 @@
                         this.troopsToPlace--;
                         
                         if (this.troopsToPlace === 0) {
-                            this.log(`Fase de reclutamiento terminada.`);
-                            this.phase = 'ATTACK';
+                            this.log(`Tropas colocadas. Pulsa "Pasar a Fase de Ataque" para continuar.`);
                         }
                     } else if (t.owner !== this.currentPlayer.id) {
                         this.log(`⚠️ Solo puedes colocar tropas en tus propios territorios.`);
@@ -512,6 +511,7 @@
                     }
                     this.phase = 'ATTACK';
                     this.selectedTerritory = null;
+                    this.log(`Fase de ataque iniciada.`);
                 } 
                 else if (this.phase === 'ATTACK') {
                     // Terminar el turno
@@ -570,10 +570,10 @@
                     
                     if (this.phase === 'DRAFT') {
                         phaseDesc.innerHTML = `Fase de Reclutamiento<br>Aún debes situar <b>${this.troopsToPlace}</b> tropas.`;
-                        actionBtn.innerText = "Terminar Reclutamiento";
+                        actionBtn.innerText = "Pasar a Fase de Ataque";
                         actionBtn.disabled = this.troopsToPlace > 0;
                     } else if (this.phase === 'ATTACK') {
-                        phaseDesc.innerHTML = "Fase de Ataque<br>Selecciona tu territorio (+1 tropa), luego ataca un territorio enemigo.";
+                        phaseDesc.innerHTML = "Fase de Ataque<br>Selecciona tu territorio (> 1 tropa), luego ataca un territorio enemigo.";
                         actionBtn.innerText = "Terminar Turno";
                         actionBtn.disabled = false;
                     }
